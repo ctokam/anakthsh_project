@@ -1,0 +1,23 @@
+# Δεδομένα (πολύ μεγάλα)
+data/
+
+# Εικονικό περιβάλλον Python
+venv/
+.venv/
+
+# Cache της Python
+__pycache__/
+*.pyc
+
+# Ενδιάμεσα αρχεία που θα παράγουμε αργότερα
+*.pkl
+*.npz
+*.npy
+*.joblib
+index/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Windows
+Thumbs.db
