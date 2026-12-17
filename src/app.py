@@ -125,6 +125,9 @@ def speech(speech_id):
 # Σελίδες λέξεων-κλειδιών (Βήμα 5)
 from keywords_views import register_keywords
 register_keywords(app, engine)
+# Σελίδες τάσεων (Βήμα 6)
+from similarity_views import register_similarity
+register_similarity(app)
 
 if __name__ == "__main__":
     # use_reloader=False: αλλιώς το Flask θα φόρτωνε το ευρετήριο 2 φορές (διπλή μνήμη)

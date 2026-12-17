@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}Ομοιότητα βουλευτών{% endblock %}
+{% block content %}
+<h2>Ομοιότητα βουλευτών</h2>
+<p class="stats">Σύγκριση {{ n_members }} βουλευτών με βάση το λεξιλόγιο των ομιλιών τους
+(TF-IDF και ομοιότητα συνημιτόνου, από 0 έως 1). Μετράνε ομιλίες με τουλάχιστον 20 λέξεις.
+Η στήλη «κοινές λέξεις» δείχνει ποιες λέξεις συνεισφέρουν περισσότερο στην ομοιότητα.</p>
+
+<form method="get" action="{{ url_for('similarity') }}" class="search">
+  <input type="text" name="member" value="{{ q }}"
+         placeholder="Βουλευτής (μέρος του ονόματος): βρες τους πιο όμοιους, π.χ. τσιπρας">
+  <button type="submit">Βρες όμοιους</button>
+  <details open>
+    <summary>Top ζεύγη</summary>
+    <div class="filters">
+      <label>Πόσα ζεύγη (k, μέχρι 200)
+        <input type="number" name="k" min="1" max="200" value="{{ k }}">
+      </label>
+      <label class="check">
+        <input type="checkbox" name="cross" value="1" {% if cross %}checked{% endif %}>
+        Μόνο ζεύγη από διαφορετικά κόμματα
+      </label>
+    </div>
+  </details>
+</form>
+
+{% if choices %}
+  <h3>Βρέθηκαν πολλοί βουλευτές, διάλεξε έναν:</h3>
+  {% for c in choices %}
+    <div class="result"><a href="{{ url_for('similarity', member=c.key, k=k, cross='1' if cross else '') }}">{{ c.name }}</a>
+      <span class="meta"> · {{ c.party }} · {{ c.years }}</span></div>
+  {% endfor %}
+{% elif q and not target %}
+  <p class="warn">Δεν βρέθηκε βουλευτής με αυτό το όνομα (μετράνε μόνο βουλευτές με τουλάχιστον 5.000 λέξεις).</p>
+{% endif %}
+
+{% if target %}
+  <h3>Πιο όμοιοι με τον/την {{ target.name }}</h3>
+  <p class="meta">{{ target.party }} · {{ target.years }}</p>
+  {% for r in neighbors %}
+  <div class="result">
+    <div class="meta"><strong>{{ r.p.name }}</strong> · {{ r.p.party }} · {{ r.p.years }} ·
+      ομοιότητα <strong>{{ "%.3f"|format(r.sim) }}</strong></div>
+    <div class="snippet">Κοινές λέξεις: {{ r.shared }}</div>
+  </div>
+  {% endfor %}
+{% endif %}
+
+<h3>Τα {{ pairs|length }} πιο όμοια ζεύγη{% if cross %} (διαφορετικών κομμάτων){% endif %}</h3>
+{% for p in pairs %}
+<div class="result">
+  <div class="meta">#{{ loop.index }} · ομοιότητα <strong>{{ "%.3f"|format(p.sim) }}</strong></div>
+  <div><strong>{{ p.a.name }}</strong> <span class="meta">({{ p.a.party }}, {{ p.a.years }})</span><br>
+       <strong>{{ p.b.name }}</strong> <span class="meta">({{ p.b.party }}, {{ p.b.years }})</span></div>
+  <div class="snippet">Κοινές λέξεις: {{ p.shared }}</div>
+</div>
+{% endfor %}
+{% endblock %}
