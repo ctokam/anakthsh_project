@@ -1,7 +1,7 @@
 """
 text_utils.py
 Συναρτήσεις προεπεξεργασίας ελληνικού κειμένου.
-Χρησιμοποιούνται από τα επόμενα βήματα εργασίας.
+Χρησιμοποιούνται από όλα τα επόμενα βήματα της εργασίας.
 """
 import re
 import unicodedata
@@ -13,12 +13,22 @@ from simplemma import lemmatize
 # Το εύρος \u0390-\u03ce καλύπτει όλα τα ελληνικά γράμματα και τα τονισμένα τους.
 TOKEN_RE = re.compile(r"[a-z\u0390-\u03ce]+")
 
+# Ελληνικά γράμματα (για να ελέγχουμε αν μια λέξη είναι ελληνική).
+GREEK_RE = re.compile(r"[\u0390-\u03ce]")
+
 # Οι "συνδυαστικοί" χαρακτήρες που αντιστοιχούν σε τόνους και διαλυτικά.
 ACCENT_RE = re.compile(r"[\u0300-\u036f]")
 
-# Stopwords (γραμμένα ΧΩΡΙΣ τόνους γιατί ελέγχουμε μετά την αφαίρεση τόνων).
-# Η πρώτη ομάδα είναι γενικές ελληνικές stopwords- η δεύτερη διαδικαστικές
-# λέξεις του Κοινοβουλίου. Θα τη βελτιώνουμε όταν δούμε τα keywords.
+
+def strip_accents(text: str) -> str:
+    """Αφαιρεί τόνους/διαλυτικά και ενοποιεί το τελικό ς με το σ."""
+    # NFD: το "ά" σπάει σε "α" + χαρακτήρα τόνου, που μετά σβήνεται.
+    decomposed = unicodedata.normalize("NFD", text)
+    return ACCENT_RE.sub("", decomposed).replace("ς", "σ")
+
+
+# Stopwords. Η πρώτη ομάδα είναι γενικές ελληνικές stopwords, η δεύτερη
+# διαδικαστικές λέξεις του Κοινοβουλίου. Θα τη βελτιώνουμε όταν δούμε τα keywords.
 _STOPWORDS_TEXT = """
 και να το η ο οι τα των του της τον την τους τις ενας ενα μια ενος μιας
 στο στη στην στον στα στους στις σε με για απο προς ως παρα κατα μετα προ αντι
@@ -33,14 +43,9 @@ _STOPWORDS_TEXT = """
 κυριος κυρια κυριε κυριοι κυριες κυριων προεδρος προεδρε προεδρευων
 συναδελφος συναδελφε συναδελφοι ευχαριστω ευχαριστουμε παρακαλω αξιοτιμος
 """
-STOPWORDS = set(_STOPWORDS_TEXT.split())
-
-
-def strip_accents(text: str) -> str:
-    """Αφαιρεί τόνους/διαλυτικά και ενοποιεί το τελικό ς με το σ."""
-    # NFD: το "ά" σπάει σε "α" + χαρακτήρα τόνου, που μετά σβήνεται.
-    decomposed = unicodedata.normalize("NFD", text)
-    return ACCENT_RE.sub("", decomposed).replace("ς", "σ")
+# Περνάμε κάθε stopword από την ίδια κανονικοποίηση με το κείμενο
+# (αλλιώς οι λέξεις με τελικό ς δεν θα ταίριαζαν ποτέ).
+STOPWORDS = {strip_accents(w) for w in _STOPWORDS_TEXT.split()}
 
 
 @lru_cache(maxsize=2_000_000)
@@ -54,7 +59,14 @@ def normalize_token(token: str) -> str:
     plain = strip_accents(token)
     if len(plain) < 3 or plain in STOPWORDS:
         return ""
-    word = strip_accents(lemmatize(token, lang="el"))
+
+    lemma = lemmatize(token, lang="el").lower()
+    # Ο lemmatizer μερικές φορές επιστρέφει λατινική λέξη (π.χ. "government")
+    # για ελληνική είσοδο. Σε αυτή την περίπτωση κρατάμε την αρχική λέξη.
+    if GREEK_RE.search(token) and not GREEK_RE.search(lemma):
+        lemma = token
+
+    word = strip_accents(lemma)
     if len(word) < 3 or word in STOPWORDS:
         return ""
     return word
@@ -71,7 +83,7 @@ def clean_text(text) -> str:
 
 if __name__ == "__main__":
     # Μικρή δοκιμή όταν τρέχουμε το αρχείο απευθείας.
-    demo = ("Κύριε Πρόεδρε, ευχαριστώ για τον λόγο. "
-            "Οι βουλευτές ψήφισαν τον νέο νόμο για την παιδεία.")
+    demo = ("Κύριε Πρόεδρε, ευχαριστώ για τον λόγο. Οι βουλευτές ψήφισαν "
+            "τον νέο νόμο για την παιδεία στην Ελλάδα τον Ιούλιο.")
     print("ΑΡΧΙΚΟ:", demo)
     print("ΚΑΘΑΡΟ:", clean_text(demo))
