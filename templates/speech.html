@@ -4,8 +4,18 @@
 <p><a href="javascript:history.back()">‹ Πίσω στα αποτελέσματα</a></p>
 <h2>{{ member_display }}</h2>
 <p class="meta" style="color: var(--muted)">
-  {{ party }} · {{ date }} · {{ n_words }} λέξεις ·
-  περίοδος: {{ period }} · {{ session }} · {{ sitting }}
+  {{ party }} · {{ date }} · {{ n_words }} λέξεις
 </p>
+<p id="kw" style="color: var(--muted)">Λέξεις-κλειδιά: …</p>
 <div class="speech">{{ text_html }}</div>
+
+<script>
+fetch("{{ url_for('speech_keywords', speech_id=speech_id) }}")
+  .then(r => r.json())
+  .then(list => {
+    document.getElementById("kw").textContent = list.length
+      ? "Λέξεις-κλειδιά: " + list.map(x => x.term).join(", ")
+      : "Η ομιλία είναι πολύ σύντομη για λέξεις-κλειδιά.";
+  });
+</script>
 {% endblock %}

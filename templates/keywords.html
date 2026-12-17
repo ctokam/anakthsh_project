@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}Λέξεις-κλειδιά{% endblock %}
+{% block content %}
+<style>
+  .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 16px; }
+  .tabs a { padding: 6px 14px; border: 1px solid var(--border); border-radius: 20px;
+            text-decoration: none; color: var(--fg); }
+  .tabs a.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .kwrow { border-top: 1px solid var(--border); padding: 12px 0; }
+  .kwrow h3 { margin: 0 0 2px; font-size: 17px; }
+  .kwrow .sub { color: var(--muted); font-size: 14px; margin-bottom: 6px; }
+  .kw { display: inline-block; background: var(--card); border: 1px solid var(--border);
+        border-radius: 14px; padding: 1px 10px; margin: 3px 4px 3px 0; font-size: 14px; }
+  .kw small { color: var(--muted); margin-left: 5px; }
+</style>
+
+<h2>Λέξεις-κλειδιά</h2>
+<div class="tabs">
+  {% for k, name in [("party", "Ανά κόμμα"), ("year", "Ανά έτος"),
+                     ("party_year", "Κόμμα ανά έτος"), ("member", "Ανά βουλευτή")] %}
+    <a href="{{ url_for('keywords', kind=k) }}" class="{{ 'active' if kind == k else '' }}">{{ name }}</a>
+  {% endfor %}
+  <a href="{{ url_for('trends') }}">Γράφημα τάσης λέξεων ›</a>
+</div>
+
+{% if kind == "member" %}
+<form method="get" class="search" action="{{ url_for('keywords') }}">
+  <input type="hidden" name="kind" value="member">
+  <input type="text" name="q" value="{{ q }}" placeholder="μέρος του ονόματος, π.χ. τσιπρας">
+  <button type="submit">Φίλτρο</button>
+</form>
+<p class="stats">Εμφανίζονται οι βουλευτές με τουλάχιστον 5.000 λέξεις, μέχρι 100, ταξινομημένοι κατά όγκο ομιλιών.</p>
+{% elif kind == "party_year" %}
+<form method="get" class="search" action="{{ url_for('keywords') }}">
+  <input type="hidden" name="kind" value="party_year">
+  <select name="party" style="padding:10px; font-size:16px; border-radius:8px;
+          border:1px solid var(--border); background:var(--bg); color:var(--fg)">
+    {% for p in parties %}<option value="{{ p }}" {% if p == party %}selected{% endif %}>{{ p }}</option>{% endfor %}
+  </select>
+  <button type="submit">Εμφάνιση</button>
+</form>
+<p class="stats">Εμφανίζονται τα έτη με τουλάχιστον 5.000 λέξεις για το κόμμα.</p>
+{% else %}
+<p class="stats">Οι αριθμοί δίπλα στις λέξεις δείχνουν πόσες φορές εμφανίζονται στην ομάδα.
+Μετράνε μόνο ομιλίες βουλευτών με τουλάχιστον 20 λέξεις.</p>
+{% endif %}
+
+{% for r in rows %}
+<div class="kwrow">
+  <h3>{{ r.label|title if kind in ("member", "party") else r.label }}</h3>
+  <div class="sub">{{ "{:,}".format(r.n_speeches) }} ομιλίες · {{ "{:,}".format(r.n_tokens) }} λέξεις</div>
+  {% for w, c in r.words %}<span class="kw">{{ w }}<small>{{ c }}</small></span>{% endfor %}
+</div>
+{% else %}
+  <p>Δεν βρέθηκαν δεδομένα.</p>
+{% endfor %}
+{% endblock %}

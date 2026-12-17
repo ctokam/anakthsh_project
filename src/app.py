@@ -122,7 +122,9 @@ def speech(speech_id):
         period=row.get("parliamentary_period", ""), session=row.get("parliamentary_session", ""),
         sitting=row.get("parliamentary_sitting", ""), text_html=highlight(text, terms),
     )
-
+# Σελίδες λέξεων-κλειδιών (Βήμα 5)
+from keywords_views import register_keywords
+register_keywords(app, engine)
 
 if __name__ == "__main__":
     # use_reloader=False: αλλιώς το Flask θα φόρτωνε το ευρετήριο 2 φορές (διπλή μνήμη)
