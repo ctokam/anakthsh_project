@@ -3,9 +3,17 @@ build_member_vectors.py
 Βήμα 6: διάνυσμα χαρακτηριστικών (TF-IDF) για κάθε βουλευτή και ομοιότητα
 συνημιτόνου ανά ζεύγη. Βρίσκει τα top-k ζεύγη και τους κοντινότερους γείτονες
 κάθε βουλευτή.
+
+Χαρακτηριστικά της μεθόδου:
+  - μόνο ελληνικές λέξεις (χωρίς λατινικούς χαρακτήρες)
+  - μετράμε σε πόσες ομιλίες του βουλευτή εμφανίζεται κάθε λέξη (όχι πόσες φορές)
+  - ελάχιστος αριθμός βουλευτών ανά λέξη: 30
+  - αποκλείονται τα επώνυμα βουλευτών σε οποιαδήποτε πτώση
+  - αποκλείονται οι ομιλίες του προεδρείου της Βουλής (πρόεδρος/αντιπρόεδρος)
 """
 import glob
 import os
+import re
 import time
 
 import joblib
@@ -21,10 +29,15 @@ from text_utils import strip_accents
 CLEAN_FILES = sorted(glob.glob("data/clean/part_*.parquet"))
 OUT_DIR = "data/members"
 MIN_TOKENS = 5000            # ελάχιστος όγκος λέξεων για να μετρήσει ένας βουλευτής
-MIN_MEMBERS_PER_TERM = 5     # η λέξη πρέπει να υπάρχει σε τουλάχιστον 5 βουλευτές
+MIN_MEMBERS_PER_TERM = 30    # η λέξη πρέπει να υπάρχει σε τουλάχιστον 30 βουλευτές
 TOP_PAIRS = 2000             # πόσα ζεύγη αποθηκεύουμε στο CSV
 NEIGHBORS = 10               # κοντινότεροι γείτονες ανά βουλευτή
 EXCLUDED_PARTIES = {"unknown", "βουλη", "εξωκοινοβουλευτικοσ"}
+GREEK_ONLY = re.compile(r"[α-ω]+")   # λέξεις μόνο με ελληνικά γράμματα
+# ρόλος προεδρείου της Βουλής:
+#   - "προεδρος βουλης", "α αντιπροεδρος βουλης", "προεδρος της βουλης"
+#   - "β αντιπροεδρος", "γ αντιπροεδρος"... (νεότερες περίοδοι, χωρίς τη λέξη "βουλης")
+CHAIR_RE = re.compile(r"προεδρ\w*\s+(?:της\s+)?βουλης|αντιπροεδρος\s*(?:\(|'|\"|\])")
 
 os.makedirs(OUT_DIR, exist_ok=True)
 start = time.time()
@@ -47,50 +60,96 @@ valid = (meta["is_long"].to_numpy()
          & (member_s != "unknown").to_numpy()
          & ~party_s.isin(bad_parties).to_numpy()
          & (year > 0))
-print(f"Ομιλίες που μετράνε: {int(valid.sum()):,} από {len(meta):,}")
+print(f"Ομιλίες που μετράνε (πριν τον αποκλεισμό του προεδρείου): "
+      f"{int(valid.sum()):,} από {len(meta):,}")
 
 # κάθε ομιλία παίρνει τον αριθμό του βουλευτή της (-1 αν δεν μετράει)
 code_member, labels_member = pd.factorize(member_s.where(valid), sort=True)
 labels_member = list(labels_member)
 n_all = len(labels_member)
 
-# --------------------------------------------------------------- μέτρηση λέξεων ανά βουλευτή
+# --------------------------------------------------------------- μέτρηση ανά βουλευτή
 vec = CountVectorizer(vocabulary=vocab, token_pattern=r"\S+",
                       lowercase=False, dtype=np.float64)
 M = sp.csr_matrix((n_all, V), dtype=np.float64)
+tok = np.zeros(n_all)           # συνολικές λέξεις ανά βουλευτή (για το όριο MIN_TOKENS)
+all_count = np.zeros(n_all)     # ομιλίες ανά βουλευτή (πριν τον αποκλεισμό)
+chair_count = np.zeros(n_all)   # ομιλίες προεδρείου που αποκλείστηκαν
 for n, f in enumerate(CLEAN_FILES, 1):
-    part = pd.read_parquet(f, columns=["speech_id", "text_clean"])
+    part = pd.read_parquet(f, columns=["speech_id", "text_clean", "roles"])
     ids = part["speech_id"].to_numpy()
+    chair = part["roles"].fillna("").str.contains(CHAIR_RE).to_numpy()
     X = vec.transform(part["text_clean"]).tocsr()
+
     sel = code_member[ids]
+    ok = sel >= 0
+    all_count += np.bincount(sel[ok], minlength=n_all)
+    chair_count += np.bincount(sel[ok & chair], minlength=n_all)
+    sel = np.where(chair, -1, sel)                     # οι ομιλίες προεδρείου δεν μετράνε
+
     rows = np.nonzero(sel >= 0)[0]
     if len(rows) == 0:
         continue
     G = sp.csr_matrix((np.ones(len(rows)), (sel[rows], rows)),
                       shape=(n_all, len(ids)))        # βουλευτές x ομιλίες
-    M = M + G @ X                                       # ενώνουμε τα κείμενα κάθε βουλευτή
+    tok += G @ np.asarray(X.sum(axis=1)).ravel()       # πραγματικό πλήθος λέξεων
+    X.data[:] = 1.0                                    # 1 = η λέξη υπάρχει στην ομιλία
+    M = M + G @ X                                      # σε πόσες ομιλίες του βουλευτή υπάρχει
     print(f"αρχείο {n}/{len(CLEAN_FILES)} | {(time.time() - start) / 60:.1f} λεπτά")
 
 M = M.tocsr()
-tokens = np.asarray(M.sum(axis=1)).ravel()
 
-# --------------------------------------------------------------- φίλτρα βουλευτών και λέξεων
-keep_m = np.nonzero(tokens >= MIN_TOKENS)[0]
+excl, total = int(chair_count.sum()), int(all_count.sum())
+print(f"\nΟμιλίες προεδρείου που αποκλείστηκαν: {excl:,} από {total:,} ({excl / max(total, 1):.0%})")
+print("Βουλευτές με τις περισσότερες ομιλίες προεδρείου:")
+for i in np.argsort(-chair_count)[:8]:
+    print(f"   {labels_member[i]}: {int(chair_count[i]):,} από {int(all_count[i]):,} ομιλίες")
+
+# --------------------------------------------------------------- φίλτρα βουλευτών
+keep_m = np.nonzero(tok >= MIN_TOKENS)[0]
 names = [labels_member[i] for i in keep_m]
 M = M[keep_m].tocsr()
 n_m = M.shape[0]
-print(f"Βουλευτές με τουλάχιστον {MIN_TOKENS:,} λέξεις: {n_m:,} από {n_all:,}")
+print(f"\nΒουλευτές με τουλάχιστον {MIN_TOKENS:,} λέξεις: {n_m:,} από {n_all:,}")
 
+# --------------------------------------------------------------- φίλτρα λέξεων
 df_m = np.bincount(M.indices, minlength=V)             # σε πόσους βουλευτές υπάρχει κάθε λέξη
 ok_term = df_m >= MIN_MEMBERS_PER_TERM
-for w in KEYWORD_STOPWORDS:                             # διαδικαστικές λέξεις και ονόματα
+n_start = int(ok_term.sum())
+
+# 1. μόνο ελληνικές λέξεις
+is_greek = np.array([bool(GREEK_ONLY.fullmatch(t)) for t in inv_vocab])
+ok_term &= is_greek
+n_greek = int(ok_term.sum())
+
+# 2. διαδικαστικές λέξεις και ονόματα (ίδια λίστα με τα keywords)
+for w in KEYWORD_STOPWORDS:
     if w in vocab:
         ok_term[vocab[w]] = False
+
+# 3. επώνυμα σε πλάγιες πτώσεις: αφαιρούμε τα 2 τελευταία γράμματα και
+#    αποκλείουμε κάθε λέξη που ξεκινά με τη ρίζα. Παραλείπονται επώνυμα που είναι και
+#    μικρά ονόματα/πατρώνυμα άλλων βουλευτών (π.χ. "γεωργιου").
+first_tokens, other_tokens = set(), set()
+for name in labels_member:
+    parts = strip_accents(name.lower()).split()
+    if not parts:
+        continue
+    first_tokens.update(parts[0].replace("-", " ").split())
+    for p in parts[1:]:
+        other_tokens.update(p.replace("-", " ").split())
+stems = {s[:-2] for s in first_tokens if len(s) >= 7 and s not in other_tokens}
+for c in np.nonzero(ok_term)[0]:
+    t = inv_vocab[c]
+    if any(t[:L] in stems for L in range(5, len(t) + 1)):
+        ok_term[c] = False
+
 cols = np.nonzero(ok_term)[0]
 M = M[:, cols].tocsr()
 terms = inv_vocab[cols]
 df_m = df_m[cols]
-print(f"Λέξεις στο διάνυσμα: {len(cols):,} από {V:,}")
+print(f"Λέξεις: {n_start:,} (>= {MIN_MEMBERS_PER_TERM} βουλευτές) -> {n_greek:,} (ελληνικές) "
+      f"-> {len(cols):,} (χωρίς διαδικαστικές και επώνυμα)")
 
 # --------------------------------------------------------------- TF-IDF και κανονικοποίηση
 idf = np.log((1 + n_m) / (1 + df_m)) + 1
@@ -109,7 +168,7 @@ info = pd.DataFrame({
     "n_speeches": grp.size(),
 })
 info = info.loc[names].reset_index().rename(columns={"m": "member"})
-info["n_tokens"] = tokens[keep_m].astype(int)
+info["n_tokens"] = tok[keep_m].astype(int)
 
 # --------------------------------------------------------------- ομοιότητα ανά ζεύγη
 S = (X @ X.T).toarray()                                 # cosine για ΟΛΑ τα ζεύγη

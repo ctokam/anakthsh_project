@@ -2,7 +2,7 @@
 similarity_views.py
 Σελίδα Flask /similarity:
   - top-k ζεύγη βουλευτών με την υψηλότερη ομοιότητα (προαιρετικά μόνο μεταξύ διαφορετικών κομμάτων)
-  - οι πιο κοντινοί βουλευτές σε έναν βουλευτή της επιλογής σου
+  - οι πιο κοντινοί βουλευτές σε έναν βουλευτή της επιλογής σου (το ίδιο φίλτρο κομμάτων ισχύει)
 """
 import joblib
 import numpy as np
@@ -70,10 +70,14 @@ def register_similarity(app):
             if len(matches) == 1:
                 t = matches[0]
                 target = person(t)
-                for j in np.argsort(-S[t])[:15]:
+                for j in np.argsort(-S[t]):
                     j = int(j)
+                    if cross and parties[j] == parties[t]:
+                        continue                 # μόνο βουλευτές από άλλα κόμματα
                     neighbors.append({"p": person(j), "sim": float(S[t, j]),
                                       "shared": shared(t, j)})
+                    if len(neighbors) >= 15:
+                        break
             elif len(matches) > 1:
                 matches.sort(key=lambda i: -int(info.iloc[i]["n_tokens"]))
                 choices = [person(i) for i in matches[:20]]

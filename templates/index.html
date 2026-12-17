@@ -36,6 +36,20 @@
   </details>
 </form>
 
+{% if out is none %}
+<div class="stats" style="margin-top: 28px; font-size: 15px">
+  <p>Αναζήτηση σε 1.280.918 ομιλίες του Ελληνικού Κοινοβουλίου (1989-2020).
+  Η αναζήτηση αγνοεί τόνους και κεφαλαία και βρίσκει διαφορετικές μορφές της ίδιας λέξης.
+  Δοκίμασε π.χ.:</p>
+  <p>
+    <a href="{{ url_for('index', q='μνημόνιο', only_long='1') }}">μνημόνιο</a> ·
+    <a href="{{ url_for('index', q='προσφυγικό', only_long='1') }}">προσφυγικό</a> ·
+    <a href="{{ url_for('index', q='ΕΣΠΑ', only_long='1') }}">ΕΣΠΑ</a> ·
+    <a href="{{ url_for('index', q='Πρέσπες', only_long='1') }}">Πρέσπες</a> ·
+    <a href="{{ url_for('index', q='πυρκαγιά Μάτι', only_long='1') }}">πυρκαγιά Μάτι</a>
+  </p>
+</div>
+{% endif %}
 {% if out is not none %}
   <div class="stats">
     Βρέθηκαν <strong>{{ "{:,}".format(out.total) }}</strong> ομιλίες
