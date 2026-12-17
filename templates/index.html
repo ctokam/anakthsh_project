@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block content %}
+
+<form method="get" action="{{ url_for('index') }}" class="search">
+  <input type="text" name="q" value="{{ q }}" autofocus
+         placeholder="π.χ. μνημόνιο, παιδεία, πυρκαγιά Μάτι">
+  <button type="submit">Αναζήτηση</button>
+
+  <details {% if year_from or year_to or party or member %}open{% endif %}>
+    <summary>Φίλτρα</summary>
+    <div class="filters">
+      <label>Από έτος
+        <input type="number" name="year_from" min="{{ year_min }}" max="{{ year_max }}"
+               value="{{ year_from if year_from else '' }}" placeholder="{{ year_min }}">
+      </label>
+      <label>Έως έτος
+        <input type="number" name="year_to" min="{{ year_min }}" max="{{ year_max }}"
+               value="{{ year_to if year_to else '' }}" placeholder="{{ year_max }}">
+      </label>
+      <label>Κόμμα
+        <select name="party">
+          <option value="">Όλα</option>
+          {% for p in parties %}
+          <option value="{{ p }}" {% if p == party %}selected{% endif %}>{{ p }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>Βουλευτής (μέρος του ονόματος)
+        <input type="text" name="member" value="{{ member }}" placeholder="π.χ. τσιπρας">
+      </label>
+      <label class="check">
+        <input type="checkbox" name="only_long" value="1" {% if only_long %}checked{% endif %}>
+        Μόνο ομιλίες με τουλάχιστον 20 λέξεις
+      </label>
+    </div>
+  </details>
+</form>
+
+{% if out is not none %}
+  <div class="stats">
+    Βρέθηκαν <strong>{{ "{:,}".format(out.total) }}</strong> ομιλίες
+    ({{ "%.0f"|format(elapsed_ms) }} ms) · Όροι αναζήτησης: {{ out.terms|join(", ") }}
+  </div>
+  {% if out.unknown %}
+    <div class="stats warn">Δεν υπάρχουν στο ευρετήριο: {{ out.unknown|join(", ") }}</div>
+  {% endif %}
+
+  {% for r in out.results %}
+  <div class="result">
+    <div class="meta">
+      <strong>{{ r.member_display }}</strong> · {{ r.party }} · {{ r.date }} ·
+      {{ r.n_words }} λέξεις · βαθμολογία {{ "%.2f"|format(r.score) }}
+    </div>
+    <div class="snippet">{{ r.snippet_html }}</div>
+    <div class="meta"><a href="{{ url_for('speech', speech_id=r.speech_id, q=q) }}">Ολόκληρη η ομιλία</a></div>
+  </div>
+  {% else %}
+    <p>Δεν βρέθηκαν αποτελέσματα. Δοκίμασε διαφορετικές λέξεις ή χαλάρωσε τα φίλτρα.</p>
+  {% endfor %}
+
+  {% if total_pages > 1 %}
+  <div class="pager">
+    {% if page > 1 %}
+      <a href="{{ url_for('index', page=page-1, **base_args) }}">‹ Προηγούμενη</a>
+    {% else %}<span></span>{% endif %}
+    <span>Σελίδα {{ page }} από {{ total_pages }}</span>
+    {% if page < total_pages %}
+      <a href="{{ url_for('index', page=page+1, **base_args) }}">Επόμενη ›</a>
+    {% else %}<span></span>{% endif %}
+  </div>
+  {% endif %}
+{% endif %}
+
+{% endblock %}

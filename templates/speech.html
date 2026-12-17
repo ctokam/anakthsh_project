@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Ομιλία {{ speech_id }}{% endblock %}
+{% block content %}
+<p><a href="javascript:history.back()">‹ Πίσω στα αποτελέσματα</a></p>
+<h2>{{ member_display }}</h2>
+<p class="meta" style="color: var(--muted)">
+  {{ party }} · {{ date }} · {{ n_words }} λέξεις ·
+  περίοδος: {{ period }} · {{ session }} · {{ sitting }}
+</p>
+<div class="speech">{{ text_html }}</div>
+{% endblock %}

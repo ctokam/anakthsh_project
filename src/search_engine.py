@@ -1,9 +1,10 @@
 """
 search_engine.py
 Μηχανή αναζήτησης BM25 πάνω στις ομιλίες της Βουλής.
-Χρησιμοποιείται από τη web εφαρμογή (επόμενο βήμα) και από το test_search.py.
+Χρησιμοποιείται από τη web εφαρμογή (app.py) και από το test_search.py.
 """
-from functools import lru_cache
+import sqlite3
+from contextlib import closing
 
 import joblib
 import numpy as np
@@ -13,26 +14,22 @@ import scipy.sparse as sp
 from text_utils import clean_text, strip_accents
 
 INDEX_DIR = "data/index"
-CLEAN_DIR = "data/clean"
-CHUNK_ROWS = 50_000     # ίδιο με το CHUNK του preprocess.py (γραμμές ανά αρχείο parquet)
-
-
-@lru_cache(maxsize=6)
-def _load_speeches(part: int):
-    """Διαβάζει τα αρχικά κείμενα ενός αρχείου. Θυμάται τα τελευταία 6 αρχεία."""
-    path = f"{CLEAN_DIR}/part_{part:03d}.parquet"
-    return pd.read_parquet(path, columns=["speech"])["speech"].tolist()
+DB_PATH = f"{INDEX_DIR}/speeches.db"
 
 
 def get_speech(speech_id: int) -> str:
-    """Επιστρέφει το αρχικό κείμενο μιας ομιλίας από το id της."""
-    return _load_speeches(speech_id // CHUNK_ROWS)[speech_id % CHUNK_ROWS]
+    """Επιστρέφει το αρχικό κείμενο μιας ομιλίας από το id της (από την SQLite)."""
+    with closing(sqlite3.connect(DB_PATH)) as con:
+        row = con.execute(
+            "SELECT speech FROM speeches WHERE speech_id = ?", (int(speech_id),)
+        ).fetchone()
+    return row[0] if row else ""
 
 
 class SearchEngine:
     def __init__(self):
         self.W = sp.load_npz(f"{INDEX_DIR}/bm25_csc.npz").tocsc()   # ομιλίες x λέξεις
-        self.vocab = joblib.load(f"{INDEX_DIR}/vocab.pkl")            # λέξη -> αριθμός στήλης
+        self.vocab = joblib.load(f"{INDEX_DIR}/vocab.pkl")            # λέξη -> στήλη
         self.meta = pd.read_parquet(f"{INDEX_DIR}/meta.parquet")
         self.n_docs = self.W.shape[0]
 
@@ -48,20 +45,26 @@ class SearchEngine:
 
     @staticmethod
     def _category_mask(categories, codes, text):
-        """True για τις ομιλίες όπου το όνομα περιέχει το κείμενο (χωρίς τόνους/πεζά)."""
+        """
+        True για τις ομιλίες που ταιριάζουν με το όνομα (χωρίς τόνους/πεζά).
+        Αν υπάρχει κατηγορία με ΑΚΡΙΒΩΣ αυτό το όνομα, ταιριάζει μόνο αυτή.
+        Αλλιώς ταιριάζουν όσες το περιέχουν (π.χ. "τσιπρας").
+        """
         needle = strip_accents(text.lower().strip())
-        matching = [i for i, c in enumerate(categories)
-                    if needle in strip_accents(str(c).lower())]
+        normalized = [strip_accents(str(c).lower()) for c in categories]
+        matching = [i for i, c in enumerate(normalized) if c == needle]
+        if not matching:
+            matching = [i for i, c in enumerate(normalized) if needle in c]
         return np.isin(codes, matching)
 
-    def search(self, query, top_k=10, year_from=None, year_to=None,
+    def search(self, query, top_k=10, page=1, year_from=None, year_to=None,
                party=None, member=None, only_long=False):
         """
         Επιστρέφει dict με:
           total   : πόσες ομιλίες ταιριάζουν
           terms   : οι όροι του ερωτήματος μετά τον καθαρισμό
           unknown : όροι που δεν υπάρχουν στο ευρετήριο
-          results : λίστα με τα top_k αποτελέσματα
+          results : τα αποτελέσματα της σελίδας (top_k ανά σελίδα)
         """
         terms = clean_text(query).split()
         known = sorted({self.vocab[t] for t in terms if t in self.vocab})
@@ -87,15 +90,16 @@ class SearchEngine:
         scores[~mask] = 0.0
 
         total = int((scores > 0).sum())
-        k = min(top_k, self.n_docs)
-        top = np.argpartition(-scores, k - 1)[:k]       # τα k καλύτερα, γρήγορα
-        top = top[np.argsort(-scores[top])]             # ταξινόμηση των k
+        want = max(1, min(top_k * page, self.n_docs))
+        top = np.argpartition(-scores, want - 1)[:want]    # τα "want" καλύτερα, γρήγορα
+        top = top[np.argsort(-scores[top])]                # ταξινόμηση
         top = [int(i) for i in top if scores[i] > 0]
+        top = top[(page - 1) * top_k: page * top_k]        # μόνο η ζητούμενη σελίδα
 
         results = []
         for i in top:
             row = self.meta.iloc[i]
-            text = " ".join(get_speech(i).split())
+            text = get_speech(i)
             results.append({
                 "speech_id": i,
                 "score": float(scores[i]),
@@ -103,6 +107,7 @@ class SearchEngine:
                 "party": row["political_party"],
                 "date": row["date"],
                 "n_words": int(row["n_words"]),
-                "snippet": text[:300],
+                "text": text,
+                "snippet": " ".join(text.split())[:300],
             })
         return {"total": total, "terms": terms, "unknown": unknown, "results": results}

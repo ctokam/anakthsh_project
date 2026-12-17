@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="el">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Ομιλίες Βουλής 1989-2020{% endblock %}</title>
+  <style>
+    :root {
+      --bg: #ffffff; --fg: #1f2328; --muted: #656d76; --border: #d0d7de;
+      --card: #f6f8fa; --accent: #0b5cad; --mark: #fff3a3;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0d1117; --fg: #e6edf3; --muted: #8b949e; --border: #30363d;
+        --card: #161b22; --accent: #58a6ff; --mark: #5c4b00;
+      }
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--fg);
+           font: 16px/1.55 system-ui, "Segoe UI", sans-serif; }
+    header { padding: 14px 24px; border-bottom: 1px solid var(--border); }
+    header a { color: var(--fg); font-weight: 600; text-decoration: none; }
+    main { max-width: 860px; margin: 0 auto; padding: 24px 16px 60px; }
+    a { color: var(--accent); }
+    form.search { display: flex; flex-wrap: wrap; gap: 8px; }
+    form.search input[type=text] { flex: 1; min-width: 220px; padding: 10px 12px;
+        font-size: 16px; border: 1px solid var(--border); border-radius: 8px;
+        background: var(--bg); color: var(--fg); }
+    button { padding: 10px 18px; font-size: 16px; border: 0; border-radius: 8px;
+             background: var(--accent); color: #fff; cursor: pointer; }
+    details { width: 100%; }
+    summary { cursor: pointer; color: var(--muted); padding: 4px 0; }
+    .filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+               gap: 12px; padding: 10px 0; }
+    .filters label { display: flex; flex-direction: column; font-size: 14px;
+                     color: var(--muted); gap: 4px; }
+    .filters input, .filters select { padding: 8px; font-size: 15px;
+        border: 1px solid var(--border); border-radius: 6px;
+        background: var(--bg); color: var(--fg); }
+    .filters label.check { flex-direction: row; align-items: center; gap: 8px; }
+    .stats { color: var(--muted); margin: 18px 0 8px; font-size: 14px; }
+    .result { background: var(--card); border: 1px solid var(--border);
+              border-radius: 10px; padding: 12px 16px; margin: 12px 0; }
+    .result .meta { font-size: 14px; color: var(--muted); }
+    .result .meta strong { color: var(--fg); }
+    .result .snippet { margin-top: 6px; }
+    mark { background: var(--mark); color: inherit; padding: 0 2px; border-radius: 3px; }
+    .pager { display: flex; justify-content: space-between; align-items: center;
+             margin-top: 24px; }
+    .warn { color: #b35900; }
+    .speech { white-space: pre-wrap; background: var(--card); border: 1px solid var(--border);
+              border-radius: 10px; padding: 16px; }
+  </style>
+</head>
+<body>
+  <header><a href="{{ url_for('index') }}">Ομιλίες Ελληνικού Κοινοβουλίου 1989-2020</a></header>
+  <main>{% block content %}{% endblock %}</main>
+</body>
+</html>
