@@ -23,8 +23,7 @@ vec = CountVectorizer(vocabulary=vocab_new, token_pattern=r"\S+", lowercase=Fals
 
 D = np.load("data/lsi/doc_vectors.npy", mmap_mode="r")      # ομιλίες x K
 meta = pd.read_parquet("data/index/meta.parquet")
-is_long = (meta["n_words"] >= 50).to_numpy()      # ψάχνουμε μόνο ομιλίες με τουλάχιστον 50 λέξεις
-
+is_long = np.load("data/lsi/is_content.npy")      # μόνο ουσιαστικές ομιλίες (>= 100 λέξεις, χωρίς προεδρείο)
 
 def show(scores, top_k=5, skip=None):
     scores = np.array(scores, dtype=np.float32)

@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Ομάδα {{ c }}{% endblock %}
+{% block content %}
+<p><a href="{{ url_for('clusters') }}">‹ Όλες οι ομάδες</a></p>
+<h2>Ομάδα {{ c }}</h2>
+<p class="meta" style="color: var(--muted)">{{ "{:,}".format(n) }} ουσιαστικές ομιλίες · λέξεις: {{ terms }}</p>
+<p class="stats">Εμφανίζονται 20 τυχαίες ουσιαστικές ομιλίες της ομάδας.</p>
+{% for s in speeches %}
+<div class="result">
+  <div class="meta"><strong>{{ s.member }}</strong> · {{ s.party }} · {{ s.date }}</div>
+  <div class="snippet">{{ s.snippet }}…</div>
+  <div class="meta"><a href="{{ url_for('speech', speech_id=s.id) }}">Ολόκληρη η ομιλία</a></div>
+</div>
+{% endfor %}
+{% endblock %}

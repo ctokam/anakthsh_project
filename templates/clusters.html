@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Θεματικές ομάδες{% endblock %}
+{% block content %}
+<style>
+  .chip { display: inline-block; background: var(--card); border: 1px solid var(--border);
+          border-radius: 14px; padding: 1px 10px; margin: 3px 4px 3px 0; font-size: 14px; }
+  .cl-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+  .cl-head h3 { margin: 0; font-size: 17px; }
+  svg.spark { color: var(--accent); }
+</style>
+<h2>Θεματικές ομάδες ομιλιών</h2>
+<p class="stats">Ομαδοποίηση με k-means στον χώρο LSI (100 διαστάσεις). Το μοντέλο εκπαιδεύεται στις ουσιαστικές
+ομιλίες (τουλάχιστον 100 λέξεις, χωρίς προεδρείο) και όλες οι ομιλίες με περιεχόμενο ανατίθενται στην πλησιέστερη ομάδα
+({{ "{:,}".format(n_unassigned) }} ομιλίες δεν ανήκουν σε καμία, γιατί δεν περιέχουν λέξεις του λεξιλογίου).
+Το γράφημα δείχνει το μερίδιο της ομάδας ανά έτος ({{ year_from }}-{{ year_to }}).</p>
+
+{% for r in rows %}
+<div class="result">
+  <div class="cl-head">
+    <h3>{{ r.terms[:4]|join(" · ") }}</h3>
+    <svg class="spark" viewBox="0 0 {{ w }} {{ h }}" width="{{ w }}" height="{{ h }}" role="img">
+      <polyline points="{{ r.points }}" fill="none" stroke="currentColor" stroke-width="1.6"/>
+    </svg>
+  </div>
+  <div class="meta">{{ "{:,}".format(r.n_content) }} ουσιαστικές ομιλίες ({{ "{:,}".format(r.n_all) }} συνολικά) ·
+    διάμεσο έτος {{ r.median_year }} · κορύφωση {{ r.peak }}</div>
+  <div>{% for t in r.terms %}<span class="chip">{{ t }}</span>{% endfor %}</div>
+  <div class="meta">Κόμματα: {{ r.parties }}</div>
+  <div class="meta"><a href="{{ url_for('cluster', c=r.id) }}">Δείγμα ομιλιών ›</a></div>
+</div>
+{% endfor %}
+{% endblock %}
