@@ -52,6 +52,8 @@ while True:
         show(D @ D[i], skip=i)
     else:
         X = vec.transform([clean_text(q)])
+        print("Όροι του ερωτήματος που υπάρχουν στο λεξιλόγιο LSI:",
+            [t for t in clean_text(q).split() if t in vocab_new])
         if X.nnz == 0:
             print("Καμία από τις λέξεις δεν υπάρχει στο λεξιλόγιο του LSI.")
             continue
