@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}Εξέλιξη θέματος{% endblock %}
+{% block content %}
+<p><a href="{{ url_for('topics') }}">‹ Πίνακας θεμάτων ανά κόμμα</a></p>
+<h2>{{ name }}</h2>
+<form method="get" action="{{ url_for('topic_trend') }}" class="search">
+  <select name="topic" onchange="this.form.submit()"
+          style="padding: 10px; font-size: 16px; border-radius: 8px; border: 1px solid var(--border);
+                 background: var(--bg); color: var(--fg); max-width: 100%">
+    {% for t, n in topics %}<option value="{{ t }}" {% if t == topic %}selected{% endif %}>{{ n }}</option>{% endfor %}
+  </select>
+  <button type="submit">Εμφάνιση</button>
+</form>
+<p class="stats">Ποσοστό των ουσιαστικών ομιλιών κάθε κόμματος που ανήκουν στο θέμα ανά έτος. Ένα κόμμα
+εμφανίζεται σε ένα έτος μόνο αν έχει τουλάχιστον {{ min_year_n }} ουσιαστικές ομιλίες εκείνο το έτος, και
+οι γραμμές διακόπτονται όπου δεν υπάρχουν αρκετά δεδομένα. Για το 1995 δεν υπάρχουν δεδομένα στο dataset.</p>
+<div id="legend" style="margin: 8px 0"></div>
+<div id="chart" style="color: var(--muted)"></div>
+
+<script id="chart-data" type="application/json">{{ {"years": years, "series": series}|tojson }}</script>
+<script>
+const DATA = JSON.parse(document.getElementById("chart-data").textContent);
+const years = DATA.years;
+const series = DATA.series;
+const colors = ["#0b5cad", "#d1242f", "#1a7f37", "#9a6700", "#8250df", "#bc4c00"];
+const esc = s => s.replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+
+(function () {
+  if (!series.length) return;
+  const W = 820, H = 360, L = 56, R = 16, T = 16, B = 36;
+  const y0 = Math.min(...years), y1 = Math.max(...years);
+  const maxV = Math.max(0.5, ...series.flatMap(s => s.values.filter(v => v !== null)));
+  const x = yr => L + (W - L - R) * (yr - y0) / Math.max(y1 - y0, 1);
+  const y = v => T + (H - T - B) * (1 - v / maxV);
+
+  let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img">`;
+  for (let k = 0; k <= 4; k++) {
+    const v = maxV * k / 4;
+    svg += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="currentColor" opacity="0.2"/>`;
+    svg += `<text x="${L - 6}" y="${y(v) + 4}" font-size="11" text-anchor="end" fill="currentColor">${v.toFixed(1)}%</text>`;
+  }
+  for (let yr = y0; yr <= y1; yr += 3) {
+    svg += `<text x="${x(yr)}" y="${H - 12}" font-size="11" text-anchor="middle" fill="currentColor">${yr}</text>`;
+  }
+  series.forEach((s, j) => {
+    const color = colors[j % colors.length];
+    let seg = [];
+    const flush = () => {
+      if (seg.length > 1) {
+        svg += `<polyline points="${seg.join(" ")}" fill="none" stroke="${color}" stroke-width="2.2"/>`;
+      } else if (seg.length === 1) {
+        const parts = seg[0].split(",");
+        svg += `<circle cx="${parts[0]}" cy="${parts[1]}" r="2.5" fill="${color}"/>`;
+      }
+      seg = [];
+    };
+    s.values.forEach((v, i) => {
+      if (v === null) flush(); else seg.push(`${x(years[i])},${y(v)}`);
+    });
+    flush();
+  });
+  svg += "</svg>";
+  document.getElementById("chart").innerHTML = svg;
+  document.getElementById("legend").innerHTML = series.map((s, j) =>
+    `<span style="margin-right:18px"><span style="display:inline-block;width:12px;height:12px;` +
+    `border-radius:2px;margin-right:6px;background:${colors[j % colors.length]}"></span>${esc(s.term)}</span>`
+  ).join("");
+})();
+</script>
+{% endblock %}

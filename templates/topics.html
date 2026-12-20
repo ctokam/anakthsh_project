@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}Θέματα ανά κόμμα{% endblock %}
+{% block content %}
+<style>
+  table.heat { border-collapse: collapse; font-size: 14px; width: 100%; }
+  table.heat th, table.heat td { border: 1px solid var(--border); padding: 5px 8px; text-align: center; }
+  table.heat th:first-child, table.heat td:first-child { text-align: left; min-width: 240px; }
+  table.heat th small, table.heat td small { color: var(--muted); font-weight: 400; }
+  .swatch { display: inline-block; width: 14px; height: 14px; border-radius: 3px;
+            vertical-align: middle; margin: 0 4px 0 0; border: 1px solid var(--border); }
+</style>
+<h2>Ποιο θέμα απασχολεί ποιο κόμμα</h2>
+<p class="stats">Κάθε κελί δείχνει ποιο ποσοστό των ουσιαστικών ομιλιών του κόμματος (τουλάχιστον 100 λέξεις,
+χωρίς προεδρείο) ανήκει στο θέμα. Το χρώμα δείχνει σύγκριση με τα υπόλοιπα κόμματα και εμφανίζεται μόνο όταν
+η διαφορά είναι σημαντική (τουλάχιστον 30 ομιλίες και |z| ≥ 3):
+<span class="swatch" style="background: rgba(209,36,47,0.55)"></span>το κόμμα μιλά για το θέμα περισσότερο,
+<span class="swatch" style="background: rgba(11,92,173,0.55)"></span>λιγότερο. Η ένταση του χρώματος αυξάνεται με τη διαφορά.
+Πάτα σε ένα θέμα για να δεις την εξέλιξή του στον χρόνο. Σύνολο: {{ "{:,}".format(n_total) }} ομιλίες στο επιλεγμένο διάστημα.</p>
+
+<form method="get" action="{{ url_for('topics') }}" class="search">
+  <div class="filters" style="width: 100%">
+    <label>Από έτος
+      <input type="number" name="year_from" min="{{ year_min }}" max="{{ year_max }}" value="{{ year_from }}">
+    </label>
+    <label>Έως έτος
+      <input type="number" name="year_to" min="{{ year_min }}" max="{{ year_max }}" value="{{ year_to }}">
+    </label>
+    <label>Ελάχιστες ομιλίες κόμματος
+      <input type="number" name="min_n" min="0" value="{{ min_n }}">
+    </label>
+  </div>
+  <button type="submit">Εμφάνιση</button>
+</form>
+
+{% if parties %}
+<div style="overflow-x: auto; margin-top: 16px">
+<table class="heat">
+  <thead>
+    <tr>
+      <th>Θέμα <small>(ποσοστό όλων των ομιλιών)</small></th>
+      {% for p in parties %}<th>{{ p.name }}<br><small>{{ "{:,}".format(p.n) }}</small></th>{% endfor %}
+    </tr>
+  </thead>
+  <tbody>
+  {% for r in rows %}
+    <tr>
+      <td><a href="{{ url_for('topic_trend', topic=r.id) }}">{{ r.name }}</a> <small>({{ r.share }}%)</small></td>
+      {% for c in r.cells %}<td style="{{ c.style }}" title="{{ c.title }}">{{ c.text }}</td>{% endfor %}
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}
+<p class="warn">Κανένα κόμμα δεν έχει αρκετές ομιλίες σε αυτό το διάστημα. Μείωσε το όριο ή άλλαξε τα έτη.</p>
+{% endif %}
+{% endblock %}

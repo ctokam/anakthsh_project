@@ -131,6 +131,9 @@ register_similarity(app)
 # Θεματικές ομάδες (Βήμα 8)
 from clusters_views import register_clusters
 register_clusters(app, engine)
+# Θέματα ανά κόμμα και έτος (Βήμα 9)
+from topics_views import register_topics
+register_topics(app)
 
 if __name__ == "__main__":
     # use_reloader=False: αλλιώς το Flask θα φόρτωνε το ευρετήριο 2 φορές (διπλή μνήμη)
