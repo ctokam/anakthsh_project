@@ -9,7 +9,7 @@ import math
 import pandas as pd
 from flask import render_template, request
 
-from cluster_names import NAMES
+from cluster_names import NAMES, NON_TOPIC
 from topic_stats import lift_z, load_stats
 
 MIN_CELL = 30            # ελάχιστες ομιλίες σε ένα κελί για να χρωματιστεί
@@ -38,6 +38,7 @@ def register_topics(app):
         y0 = to_int("year_from", int(years[0]))
         y1 = to_int("year_to", int(years[-1]))
         min_n = to_int("min_n", 300)
+        show_all = request.args.get("all") == "1"
 
         mask = (years >= y0) & (years <= y1)
         C = counts[mask].sum(axis=0)                     # κόμματα x θέματα, μέσα στο εύρος ετών
@@ -49,6 +50,8 @@ def register_topics(app):
 
         rows = []
         for k in range(K):
+            if k in NON_TOPIC and not show_all:
+                continue 
             cells = []
             for i in shown:
                 n = int(C[i, k])
@@ -69,7 +72,7 @@ def register_topics(app):
         return render_template(
             "topics.html", rows=rows,
             parties=[{"name": parties[i], "n": int(n_p[i])} for i in shown],
-            year_from=y0, year_to=y1, min_n=min_n,
+            year_from=y0, year_to=y1, min_n=min_n, show_all=show_all,
             year_min=int(years[0]), year_max=int(years[-1]),
             n_total=int(total),
         )

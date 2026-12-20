@@ -28,6 +28,10 @@
     <label>Ελάχιστες ομιλίες κόμματος
       <input type="number" name="min_n" min="0" value="{{ min_n }}">
     </label>
+    <label class="check">
+      <input type="checkbox" name="all" value="1" {% if show_all %}checked{% endif %}>
+      Εμφάνιση και των μη θεματικών ομάδων (διαδικασία, ποσά, διάλογος)
+    </label>
   </div>
   <button type="submit">Εμφάνιση</button>
 </form>

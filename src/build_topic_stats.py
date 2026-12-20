@@ -10,7 +10,7 @@ import os
 import numpy as np
 import pandas as pd
 
-from cluster_names import NAMES
+from cluster_names import NAMES, NON_TOPIC
 from text_utils import strip_accents
 from topic_stats import lift_z
 
@@ -34,15 +34,17 @@ _SHORT = {
     "ενωση κεντρωων": "Ένωση Κεντρώων",
     "δημοκρατικο κοινωνικο κινημα": "ΔΗΚΚΙ",
     "μετωπο ευρωπαικης ρεαλιστικης ανυπακοης (μερα25)": "ΜέΡΑ25",
-    "ελληνικη λυση - κυριακος βελοπουλος": "Ελληνική Λύση",
+    "ελληνικη λυση - κυριακος βελοπουλος": "Ελληνική Λύση", "δημοκρατικη αριστερα": "ΔΗΜΑΡ",
+    "κινημα αλλαγης": "ΚΙΝΑΛ",
+    "πολιτικη ανοιξη": "Πολιτική Άνοιξη",
 }
 SHORT = {strip_accents(k.lower()): v for k, v in _SHORT.items()}
 
 
 def party_group(name):
     """Επιστρέφει το σύντομο όνομα του κόμματος, ή None αν δεν πρέπει να μετρηθεί."""
-    norm = strip_accents(str(name).lower()).strip()
-    if norm in EXCLUDE or "εκτος κομματος" in norm:
+    norm = " ".join(strip_accents(str(name).lower()).split())   # ενοποιεί και τα κενά (π.χ. non-breaking space)
+    if norm in EXCLUDE or "εκτος κομματοσ" in norm:
         return None
     return SHORT.get(norm, str(name))
 
@@ -57,6 +59,7 @@ party_s = meta["political_party"].astype(str)
 K = int(labels.max()) + 1
 
 mapping = {u: party_group(u) for u in party_s.unique()}
+print("Αποκλείστηκαν:", sorted(u for u, g in mapping.items() if g is None))
 grp = party_s.map(mapping)
 
 sel = content & (labels >= 0) & (year > 0) & grp.notna().to_numpy()
@@ -91,7 +94,7 @@ def topic_name(k):
 def top_topics(C, i, n_top=3):
     lift, z, n_p = lift_z(C)
     ok = [(lift[i, k], k) for k in range(K)
-          if C[i, k] >= 30 and z[i, k] >= 3 and n_p[i] >= 1000]
+        if k not in NON_TOPIC and C[i, k] >= 30 and z[i, k] >= 3 and n_p[i] >= 1000]
     ok.sort(reverse=True)
     return [f"{topic_name(k)} (x{l:.1f})" for l, k in ok[:n_top]], int(n_p[i])
 
