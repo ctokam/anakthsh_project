@@ -13,6 +13,7 @@ import pandas as pd
 from cluster_names import NAMES, NON_TOPIC
 from text_utils import strip_accents
 from topic_stats import lift_z
+import unicodedata
 
 OUT = "data/topics"
 MIN_PARTY_TOTAL = 500          # ελάχιστες ουσιαστικές ομιλίες για να συμμετέχει ένα κόμμα
@@ -40,12 +41,24 @@ _SHORT = {
 }
 SHORT = {strip_accents(k.lower()): v for k, v in _SHORT.items()}
 
+# Λατινικά γράμματα που μοιάζουν με ελληνικά (προβλήματα κωδικοποίησης στα δεδομένα)
+_LOOKALIKE = str.maketrans("aoeikmnptxyvuh", "αοεικμνρτχυνυη")
+
+
+def _letters_only(name):
+    """Μόνο τα γράμματα, πεζά, χωρίς τόνους, με τα λατινικά ομοιώματα μετατραμμένα σε ελληνικά."""
+    text = strip_accents(str(name).lower()).translate(_LOOKALIKE)
+    return "".join(ch for ch in text if unicodedata.category(ch).startswith("L"))
+
 
 def party_group(name):
     """Επιστρέφει το σύντομο όνομα του κόμματος, ή None αν δεν πρέπει να μετρηθεί."""
-    norm = " ".join(strip_accents(str(name).lower()).split())   # ενοποιεί και τα κενά (π.χ. non-breaking space)
-    if norm in EXCLUDE or "εκτος κομματοσ" in norm:
+    letters = _letters_only(name)
+    if letters in {_letters_only(e) for e in EXCLUDE} or "εκτοσκομματοσ" in letters:
         return None
+    if letters.startswith("ανεξαρτητοι") and "ελληνεσ" not in letters:   # ανεξάρτητοι (εκτός κόμματος)
+        return None
+    norm = " ".join(strip_accents(str(name).lower()).split())
     return SHORT.get(norm, str(name))
 
 
@@ -60,6 +73,10 @@ K = int(labels.max()) + 1
 
 mapping = {u: party_group(u) for u in party_s.unique()}
 print("Αποκλείστηκαν:", sorted(u for u, g in mapping.items() if g is None))
+for u in party_s.unique():
+    odd = [(c, hex(ord(c))) for c in u if not (0x370 <= ord(c) <= 0x3ff or 0x1f00 <= ord(c) <= 0x1fff or c in " -()")]
+    if odd:
+        print("Ασυνήθιστοι χαρακτήρες:", repr(u), odd)
 grp = party_s.map(mapping)
 
 sel = content & (labels >= 0) & (year > 0) & grp.notna().to_numpy()
